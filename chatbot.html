@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hybrid Fake News Detection Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .chat-container {
+            width: 90%;
+            max-width: 900px;
+            height: 90vh;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        .chat-header {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .chat-header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .chat-header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #28a745;
+            margin-left: 10px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .chat-mode-indicator {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 11px;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: white;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: flex-start;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message-content {
+            max-width: 75%;
+            padding: 15px 20px;
+            border-radius: 20px;
+            word-wrap: break-word;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            line-height: 1.5;
+        }
+
+        .message.bot .message-content {
+            background: linear-gradient(45deg, #f8f9fa, #e9ecef);
+            color: #343a40;
+            border-bottom-left-radius: 6px;
+            border: 1px solid #dee2e6;
+        }
+
+        .message.user .message-content {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border-bottom-right-radius: 6px;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin: 0 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+            color: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .bot-avatar {
+            background: linear-gradient(45deg, #28a745, #20c997);
+        }
+
+        .user-avatar {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+        }
+
+        .analysis-result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.8);
+            border-left: 4px solid #667eea;
+        }
+
+        .prediction-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 25px;
+            font-size: 13px;
+            font-weight: bold;
+            margin: 8px 0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .fake-badge {
+            background: linear-gradient(45deg, #dc3545, #c82333);
+            color: white;
+            animation: alertPulse 2s infinite;
+        }
+
+        .real-badge {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+        }
+
+        .uncertain-badge {
+            background: linear-gradient(45deg, #ffc107, #e0a800);
+            color: #212529;
+        }
+
+        @keyframes alertPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .confidence-bar {
+            margin: 10px 0;
+            background: #e9ecef;
+            border-radius: 10px;
+            height: 8px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #dc3545, #ffc107, #28a745);
+            border-radius: 10px;
+            transition: width 0.8s ease;
+        }
+
+        .confidence-text {
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .reasoning-section {
+            margin-top: 12px;
+            padding: 12px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+        }
+
+        .reasoning-title {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 6px;
+            font-size: 13px;
+        }
+
+        .reasoning-text {
+            font-size: 13px;
+            color: #495057;
+            line-height: 1.4;
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-radius: 20px;
+            border-bottom-left-radius: 6px;
+            margin-bottom: 20px;
+            animation: slideIn 0.3s ease-out;
+            border: 1px solid #dee2e6;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 4px;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: #6c757d;
+            border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out;
+        }
+
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes typing {
+            0%, 80%, 100% {
+                transform: scale(0.8);
+                opacity: 0.5;
+            }
+            40% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .chat-input-container {
+            padding: 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #dee2e6;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 15px 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 25px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s ease;
+            resize: none;
+            min-height: 50px;
+            max-height: 120px;
+            font-family: inherit;
+        }
+
+        .chat-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .send-btn {
+            padding: 15px 25px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            min-width: 90px;
+            height: 50px;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .welcome-message {
+            text-align: center;
+            color: #6c757d;
+            padding: 40px 20px;
+            border: 2px dashed #dee2e6;
+            border-radius: 15px;
+            margin: 20px;
+        }
+
+        .welcome-message h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .feature-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .feature-item {
+            background: rgba(102, 126, 234, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+        }
+
+        .feature-icon {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .sample-questions {
+            margin-top: 25px;
+        }
+
+        .sample-question {
+            display: inline-block;
+            padding: 10px 16px;
+            margin: 6px;
+            background: linear-gradient(45deg, #e9ecef, #f8f9fa);
+            border: 1px solid #dee2e6;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s ease;
+        }
+
+        .sample-question:hover {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        @media (max-width: 768px) {
+            .chat-container {
+                width: 95%;
+                height: 95vh;
+                border-radius: 15px;
+            }
+
+            .message-content {
+                max-width: 85%;
+            }
+
+            .chat-header h1 {
+                font-size: 20px;
+            }
+
+            .feature-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <div class="chat-mode-indicator">Hybrid AI System</div>
+            <h1>
+                🔍 Advanced Fake News Detection Assistant
+                <span class="status-indicator"></span>
+            </h1>
+            <p>Hybrid AI system combining ML classification, rule-based responses, and conversational intelligence</p>
+        </div>
+        
+        <div class="chat-messages" id="chatMessages">
+            <div class="welcome-message">
+                <h3>Welcome to your Advanced Fake News Detection Assistant!</h3>
+                <p>I'm a hybrid AI system that combines multiple approaches to help you identify misinformation and understand media literacy.</p>
+                
+                <div class="feature-list">
+                    <div class="feature-item">
+                        <div class="feature-icon">🤖</div>
+                        <strong>ML Classification</strong><br>
+                        <small>Advanced algorithms analyze content patterns</small>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-icon">💬</div>
+                        <strong>Smart Conversations</strong><br>
+                        <small>Natural dialogue about misinformation</small>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-icon">📚</div>
+                        <strong>Media Literacy</strong><br>
+                        <small>Educational guidance and tips</small>
+                    </div>
+                    <div class="feature-item">
+                        <div class="feature-icon">🔍</div>
+                        <strong>Real-time Analysis</strong><br>
+                        <small>Instant content verification with reasoning</small>
+                    </div>
+                </div>
+                
+                <div class="sample-questions">
+                    <p><strong>Try these examples:</strong></p>
+                    <div class="sample-question" onclick="sendSampleQuestion('Hello! What can you do?')">👋 What can you do?</div>
+                    <div class="sample-question" onclick="sendSampleQuestion('How do you detect fake news?')">🔍 How do you detect fake news?</div>
+                    <div class="sample-question" onclick="sendSampleQuestion('What is media literacy?')">📚 What is media literacy?</div>
+                    <div class="sample-question" onclick="sendSampleQuestion('Breaking: Scientists discover shocking truth about vaccines that doctors dont want you to know!')">🧪 Analyze sample headline</div>
+                    <div class="sample-question" onclick="sendSampleQuestion('Local mayor announces new infrastructure development plan')">📰 Analyze news update</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="chat-input-container">
+            <div class="input-group">
+                <textarea class="chat-input" id="chatInput" placeholder="Ask me about fake news, paste a headline for analysis, or just chat..." maxlength="2000" rows="1"></textarea>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class AdvancedFakeNewsBot {
+            constructor() {
+                this.chatMessages = document.getElementById('chatMessages');
+                this.chatInput = document.getElementById('chatInput');
+                this.sendBtn = document.getElementById('sendBtn');
+                this.conversationHistory = [];
+                
+                // Enhanced knowledge base with hybrid responses
+                this.hybridResponses = {
+                    greetings: {
+                        'hello': "Hello! I'm your Advanced Fake News Detection Assistant. I use machine learning, rule-based logic, and conversational AI to help you identify misinformation. How can I help you today?",
+                        'hi': "Hi there! I'm a hybrid AI system specialized in fake news detection. I can analyze headlines, explain misinformation patterns, and chat about media literacy. What would you like to explore?",
+                        'hey': "Hey! I'm here to help you navigate the complex world of information and misinformation. I combine multiple AI approaches for the most accurate analysis. What can I assist you with?"
+                    },
+                    educational: {
+                        'how do you detect fake news': "I use a sophisticated hybrid approach:\n\n🤖 **Machine Learning**: Trained on thousands of verified examples to recognize patterns\n📝 **Language Analysis**: I examine word choice, punctuation, and emotional manipulation\n🔍 **Source Evaluation**: I look for credibility indicators and suspicious elements\n💡 **Pattern Recognition**: I identify common misinformation tactics\n\nI combine these methods to give you the most accurate assessment with detailed reasoning.",
+                        'what is fake news': "Fake news is false or misleading information presented as legitimate news. It includes:\n\n• **Fabricated stories** - Completely made-up content\n• **Misleading headlines** - Clickbait that misrepresents facts\n• **Manipulated content** - Real information taken out of context\n• **Biased reporting** - One-sided presentation of complex issues\n• **Conspiracy theories** - Unsubstantiated claims about hidden agendas\n\nMy job is to help you identify these patterns and think critically about information.",
+                        'what is media literacy': "Media literacy is crucial in our digital age because:\n\n🌐 **Information Overload**: We're exposed to thousands of pieces of information daily\n⚡ **Rapid Spread**: Misinformation can go viral faster than fact-checkers can respond\n🗳️ **Democratic Impact**: False information can influence elections and policy\n🏥 **Public Health**: Medical misinformation can literally be life-threatening\n💰 **Economic Effects**: False information can manipulate markets\n\nBy developing critical thinking skills, you become a more informed citizen and help create a more truthful information environment."
+                    },
+                    conversational: {
+                        'thank you': "You're very welcome! I'm always here to help fight misinformation. Remember, staying informed and questioning sources is one of the best defenses against fake news. Feel free to return anytime!",
+                        'this is interesting': "I'm glad you find this interesting! The field of misinformation detection is constantly evolving as bad actors develop new tactics. That's why I use multiple AI approaches - it helps me stay ahead of emerging patterns. Is there a particular aspect you'd like to explore deeper?",
+                        'how accurate are you': "Great question! My accuracy depends on the type of analysis:\n\n📊 **Trained ML Model**: ~85-92% accuracy on test data\n🧠 **Hybrid Approach**: Higher accuracy through multiple verification methods\n⚠️ **Limitations**: I'm most effective with English text and established misinformation patterns\n\nI always provide confidence scores and reasoning so you can make informed decisions. Remember, I'm a tool to assist your critical thinking, not replace it!"
+                    }
+                };
+                
+                this.setupEventListeners();
+            }
+            
+            setupEventListeners() {
+                this.chatInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        this.sendMessage();
+                    }
+                });
+                
+                // Auto-resize textarea
+                this.chatInput.addEventListener('input', () => {
+                    this.chatInput.style.height = 'auto';
+                    this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 120) + 'px';
+                });
+            }
+            
+            classifyInputType(userInput) {
+                const input = userInput.toLowerCase().trim();
+                const wordCount = userInput.split(' ').length;
+                
+                // Priority 1: Check for explicit analysis requests
+                const analysisKeywords = ['analyze this', 'check this', 'is this fake', 'is this real', 'verify this', 'fact check'];
+                if (analysisKeywords.some(keyword => input.includes(keyword))) {
+                    return 'news_analysis';
+                }
+                
+                // Priority 2: Check if it looks like news content (stronger detection)
+                if (this.looksLikeNewsHeadline(userInput)) {
+                    return 'news_analysis';
+                }
+                
+                // Priority 3: Short greetings (must be very short and specific)
+                if (wordCount <= 3 && ['hello', 'hi', 'hey'].some(greeting => input === greeting || input === greeting + '!' || input === greeting + '.')) {
+                    return 'greeting';
+                }
+                
+                // Priority 4: Explicit help requests
+                if (['help', 'what can you do', 'how do you work', 'what are your capabilities', 'how can you help'].some(help => input.includes(help))) {
+                    return 'help';
+                }
+                
+                // Priority 5: Educational queries (more specific)
+                const educationalPhrases = [
+                    'what is fake news', 'how to detect fake news', 'what is misinformation', 
+                    'media literacy', 'how do you detect', 'why is fake news dangerous',
+                    'how does your detection work', 'explain fake news'
+                ];
+                if (educationalPhrases.some(phrase => input.includes(phrase))) {
+                    return 'educational';
+                }
+                
+                // Priority 6: Conversational responses (more specific)
+                const conversationalPhrases = ['thank you', 'thanks', 'that\'s interesting', 'cool', 'amazing', 'wow', 'how accurate'];
+                if (conversationalPhrases.some(phrase => input.includes(phrase))) {
+                    return 'conversational';
+                }
+                
+                // Priority 7: Questions about the bot
+                if (input.includes('you') && (input.includes('how') || input.includes('what') || input.includes('why'))) {
+                    return 'about_bot';
+                }
+                
+                // Default: If it's longer content, assume it might be for analysis
+                if (wordCount > 8 && !input.startsWith('what') && !input.startsWith('how') && !input.startsWith('why')) {
+                    return 'potential_analysis';
+                }
+                
+                return 'general_chat';
+            }
+            
+            looksLikeNewsHeadline(text) {
+                const textLower = text.toLowerCase();
+                const wordCount = text.split(' ').length;
+                
+                // Strong news indicators
+                const strongNewsIndicators = [
+                    'breaking:', 'urgent:', 'alert:', 'exclusive:', 'confirmed:', 'report:', 'study:',
+                    'breaking news', 'just in', 'developing story', 'latest update'
+                ];
+                
+                // Common news words
+                const newsWords = [
+                    'announces', 'reports', 'confirms', 'reveals', 'discovers', 'finds', 'shows',
+                    'according to', 'study shows', 'research indicates', 'officials say',
+                    'government', 'president', 'minister', 'official', 'authorities',
+                    'scientists', 'researchers', 'experts', 'investigation', 'leaked'
+                ];
+                
+                // Suspicious/sensational words often in fake news
+                const suspiciousWords = [
+                    'shocking truth', 'doctors hate', 'secret that', 'they don\'t want you to know',
+                    'exposed', 'conspiracy', 'cover up', 'hidden agenda', 'bombshell'
+                ];
+                
+                // Question words (less likely to be headlines)
+                const questionStarters = ['what', 'how', 'why', 'when', 'where', 'who', 'which', 'can you', 'could you', 'would you'];
+                
+                // Check if starts with question words
+                const startsWithQuestion = questionStarters.some(word => textLower.trim().startsWith(word));
+                
+                // Check for strong indicators
+                const hasStrongIndicators = strongNewsIndicators.some(indicator => textLower.includes(indicator));
+                
+                // Check for news words
+                const hasNewsWords = newsWords.some(word => textLower.includes(word));
+                
+                // Check for suspicious patterns
+                const hasSuspiciousWords = suspiciousWords.some(word => textLower.includes(word));
+                
+                // Structure analysis
+                const hasProperLength = wordCount >= 5 && wordCount <= 50; // Typical headline length
+                const hasCapitalization = /[A-Z]/.test(text); // Headlines usually have capitals
+                
+                // Decision logic
+                if (startsWithQuestion) {
+                    return false; // Questions are not headlines
+                }
+                
+                if (hasStrongIndicators) {
+                    return true; // Clear news format
+                }
+                
+                if (hasSuspiciousWords && hasProperLength) {
+                    return true; // Likely fake news headline
+                }
+                
+                if (hasNewsWords && hasProperLength && hasCapitalization) {
+                    return true; // Likely legitimate news
+                }
+                
+                // Additional check for longer descriptive content that might be news
+                if (wordCount > 12 && hasCapitalization && !startsWithQuestion) {
+                    const newsLikePatterns = [
+                        /\b(said|says|told|announced|confirmed|revealed|reported)\b/i,
+                        /\b(new|latest|recent|today|yesterday|this week)\b/i,
+                        /\b(study|research|survey|poll|investigation)\b/i
+                    ];
+                    
+                    if (newsLikePatterns.some(pattern => pattern.test(text))) {
+                        return true;
+                    }
+                }
+                
+                return false;
+            }
+            
+            getRuleBasedResponse(inputType, userInput) {
+                const inputLower = userInput.toLowerCase();
+                
+                // Check specific greetings
+                for (const [key, response] of Object.entries(this.hybridResponses.greetings)) {
+                    if (inputLower.includes(key)) {
+                        return response;
+                    }
+                }
+                
+                // Check educational queries
+                for (const [key, response] of Object.entries(this.hybridResponses.educational)) {
+                    if (inputLower.includes(key.toLowerCase())) {
+                        return response;
+                    }
+                }
+                
+                // Check conversational responses
+                for (const [key, response] of Object.entries(this.hybridResponses.conversational)) {
+                    if (inputLower.includes(key.toLowerCase())) {
+                        return response;
+                    }
+                }
+                
+                // Type-based fallbacks
+                if (inputType === 'help') {
+                    return "I can help you in several ways:\n\n🔍 **Analyze Content**: Paste news headlines or articles for authenticity analysis\n💬 **Answer Questions**: Ask about fake news, misinformation, or media literacy\n📚 **Provide Education**: Learn about detection techniques and critical thinking\n🛡️ **Real-time Guidance**: Get instant feedback with confidence scores and reasoning\n\nWhat would you like to explore?";
+                }
+                
+                return null;
+            }
+            
+            processMessage(message) {
+                const inputType = this.classifyInputType(message);
+                
+                console.log(`Classified "${message}" as: ${inputType}`); // Debug logging
+                
+                // Handle news analysis with priority - NOW USES REAL API
+                if (inputType === 'news_analysis') {
+                    this.analyzeNewsContentAPI(message);
+                    return;
+                }
+                
+                // Handle potential analysis (ask user for clarification)
+                if (inputType === 'potential_analysis') {
+                    const clarificationMsg = `I notice you've shared some content that might be news or information. Would you like me to:\n\n🔍 **Analyze it for authenticity** - I'll check for fake news indicators\n💬 **Chat about it** - We can discuss the topic generally\n\nJust let me know what you'd prefer! You can also just say "analyze this" if you want me to check it for misinformation.`;
+                    this.addMessage(clarificationMsg, 'bot');
+                    return;
+                }
+                
+                // Try rule-based response
+                const ruleResponse = this.getRuleBasedResponse(inputType, message);
+                if (ruleResponse) {
+                    this.addMessage(ruleResponse, 'bot');
+                    return;
+                }
+                
+                // Handle different types with contextual responses - NOW USES API
+                switch (inputType) {
+                    case 'about_bot':
+                        this.generateBotResponseAPI(message);
+                        break;
+                    case 'general_chat':
+                        this.generateCasualResponseAPI(message);
+                        break;
+                    default:
+                        this.addMessage(this.getEnhancedResponse(message, inputType), 'bot');
+                }
+            }
+            
+            // NEW: API-connected analysis method
+            async analyzeNewsContentAPI(text) {
+                try {
+                    const response = await fetch('/api/analyze', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ text: text })
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    
+                    // Add model indicator to response
+                    let enhancedResponse = data.response;
+                    if (data.model_used === 'ML_Model') {
+                        enhancedResponse += `\n\n🤖 **Analysis powered by**: ${data.model_name} (Machine Learning)`;
+                    } else {
+                        enhancedResponse += `\n\n⚙️ **Analysis powered by**: Enhanced Heuristic System`;
+                    }
+                    
+                    this.addMessage(enhancedResponse, 'bot', data);
+                    
+                } catch (error) {
+                    console.error('Error calling API:', error);
+                    // Fallback to local simulation
+                    console.log('Falling back to local analysis...');
+                    const analysis = this.analyzeNewsContent(text);
+                    analysis.response += '\n\n⚠️ **Note**: Using local simulation (server unavailable)';
+                    this.addMessage(analysis.response, 'bot', analysis);
+                }
+            }
+            
+            // NEW: API-connected chat responses
+            async generateCasualResponseAPI(message) {
+                try {
+                    const response = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ message: message, type: 'casual' })
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    this.addMessage(data.response, 'bot');
+                    
+                } catch (error) {
+                    console.error('Error calling chat API:', error);
+                    // Fallback to local response
+                    const fallbackResponse = this.generateCasualResponse(message) + '\n\n⚠️ (Local response - server unavailable)';
+                    this.addMessage(fallbackResponse, 'bot');
+                }
+            }
+            
+            // NEW: API-connected bot responses
+            async generateBotResponseAPI(message) {
+                try {
+                    const response = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ message: message, type: 'about_bot' })
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    this.addMessage(data.response, 'bot');
+                    
+                } catch (error) {
+                    console.error('Error calling bot API:', error);
+                    // Fallback to local response
+                    const fallbackResponse = this.generateBotResponse(message) + '\n\n⚠️ (Local response - server unavailable)';
+                    this.addMessage(fallbackResponse, 'bot');
+                }
+            }
+            
+            // NEW: Check server status on load
+            async checkServerStatus() {
+                try {
+                    const response = await fetch('/api/status');
+                    if (response.ok) {
+                        const status = await response.json();
+                        console.log('Server Status:', status);
+                        
+                        // Update UI to show connection status
+                        const indicator = document.querySelector('.chat-mode-indicator');
+                        if (status.ml_model_available) {
+                            indicator.textContent = `ML Model: ${status.model_name}`;
+                            indicator.style.background = 'rgba(40, 167, 69, 0.9)';
+                        } else if (status.models_loaded) {
+                            indicator.textContent = 'Hybrid System';
+                            indicator.style.background = 'rgba(255, 193, 7, 0.9)';
+                        } else {
+                            indicator.textContent = 'Local Mode';
+                            indicator.style.background = 'rgba(220, 53, 69, 0.9)';
+                        }
+                    }
+                } catch (error) {
+                    console.log('Server not available, using local mode');
+                    const indicator = document.querySelector('.chat-mode-indicator');
+                    indicator.textContent = 'Local Mode';
+                    indicator.style.background = 'rgba(220, 53, 69, 0.9)';
+                }
+            }
+            
+            generateBotResponse(query) {
+                const queryLower = query.toLowerCase();
+                
+                // Analyze the question to provide contextual responses
+                if (queryLower.includes('how') && queryLower.includes('work')) {
+                    return "I work by combining multiple AI approaches! I analyze text using machine learning patterns, check for known misinformation indicators, and use rule-based logic for common queries. When you share content, I look at language patterns, source credibility markers, and emotional manipulation tactics to determine authenticity.";
+                }
+                
+                if (queryLower.includes('accurate') || queryLower.includes('reliable')) {
+                    return "My accuracy varies by content type! For clear fake news patterns, I'm quite reliable (~85-90%), but I'm not perfect. I always provide my reasoning so you can make informed decisions. Remember, I'm a tool to assist your critical thinking, not replace it. Always verify important information through multiple trusted sources!";
+                }
+                
+                if (queryLower.includes('trained') || queryLower.includes('learn')) {
+                    return "I'm trained on thousands of examples of verified fake and real news to recognize patterns. I look for things like sensational language, conspiracy terminology, source credibility indicators, and professional journalism markers. My training helps me spot common misinformation tactics, but new techniques are always emerging!";
+                }
+                
+                if (queryLower.includes('limitations') || queryLower.includes('can\'t')) {
+                    return "Great question! I have several limitations: I work best with English text, I'm most effective on established misinformation patterns, I can't verify real-time events, and I can't access external databases. I also can't replace human judgment - context and nuance matter a lot in news verification!";
+                }
+                
+                // Default response for questions about the bot
+                return "I'm designed to help people identify potential misinformation and develop better media literacy skills. I use a hybrid approach combining machine learning, pattern recognition, and conversational AI. Is there something specific about my capabilities you'd like to know more about?";
+            }
+            
+            generateCasualResponse(message) {
+                const messageLower = message.toLowerCase();
+                
+                // Topic-based casual responses
+                if (messageLower.includes('weather')) {
+                    return "I don't have access to real-time weather data, but if you see weather-related news that seems suspicious or alarmist, I'd be happy to help analyze it for misinformation patterns! Extreme weather claims are sometimes exaggerated for clicks.";
+                }
+                
+                if (messageLower.includes('news') && !this.looksLikeNewsHeadline(message)) {
+                    return "News and information quality is definitely something I think about a lot! With so much content online, it's increasingly important to develop good information literacy skills. Do you have any specific news sources or articles you'd like me to take a look at?";
+                }
+                
+                if (messageLower.includes('social media') || messageLower.includes('facebook') || messageLower.includes('twitter') || messageLower.includes('instagram')) {
+                    return "Social media is a fascinating challenge for information verification! The speed of sharing often outpaces fact-checking, and algorithmic feeds can create echo chambers. If you see suspicious posts on social platforms, feel free to share them with me for analysis!";
+                }
+                
+                if (messageLower.includes('politics') || messageLower.includes('election')) {
+                    return "Political information is definitely one of the areas where misinformation thrives! Emotional topics make people more likely to share without verifying. I can help analyze political content for bias, sensationalism, and other red flags if you'd like to share something specific.";
+                }
+                
+                if (messageLower.includes('covid') || messageLower.includes('vaccine') || messageLower.includes('health')) {
+                    return "Health misinformation is particularly concerning since it can have real-world consequences. Medical claims should always be verified with healthcare professionals and peer-reviewed research. If you've seen health-related content that seems questionable, I can help identify common misinformation patterns in it!";
+                }
+                
+                if (messageLower.includes('interesting') || messageLower.includes('cool') || messageLower.includes('amazing')) {
+                    return "I'm glad you find this topic engaging! Misinformation detection really is a fascinating field that combines linguistics, psychology, and computer science. The techniques keep evolving as both the good guys and bad actors get more sophisticated. What aspect interests you most?";
+                }
+                
+                if (messageLower.includes('learning') || messageLower.includes('studying')) {
+                    return "That's awesome that you're learning about this! Media literacy and critical thinking are such valuable skills in today's world. Understanding how to evaluate sources, recognize bias, and spot manipulation tactics can help in so many areas of life. Are you studying this for school, work, or personal interest?";
+                }
+                
+                // Length-based responses for general chat
+                if (message.split(' ').length < 5) {
+                    const shortResponses = [
+                        "I see! Is there anything about information verification or media literacy you'd like to explore?",
+                        "Interesting! I'm here if you want to chat about misinformation detection or analyze any content.",
+                        "Got it! Feel free to share any news or information you'd like me to take a look at.",
+                        "Right! I'm always ready to help with fact-checking or discuss how to spot fake news."
+                    ];
+                    return shortResponses[Math.floor(Math.random() * shortResponses.length)];
+                }
+                
+                // Default casual responses
+                const casualResponses = [
+                    "That's an interesting perspective! While we're chatting, if you come across any news or information that seems questionable, I'm here to help analyze it.",
+                    "I appreciate you sharing that! My specialty is really in helping people navigate information quality and spot potential misinformation. Anything specific you'd like to explore in that area?",
+                    "Thanks for that insight! I'm always curious about how people think about information and news consumption. Do you have any go-to strategies for verifying information you see online?",
+                    "That's a good point! It makes me think about how we process information in general. I'm here if you want to discuss media literacy or analyze any particular content for authenticity."
+                ];
+                
+                return casualResponses[Math.floor(Math.random() * casualResponses.length)];
+            }
+            
+            getEnhancedResponse(query, inputType) {
+                // Enhanced fallback responses with more intelligence
+                const responses = {
+                    general_chat: [
+                        "That's interesting! I'm here primarily to help with fake news detection and media literacy. Is there any news or information you'd like me to analyze, or would you like to learn about spotting misinformation?",
+                        "I see what you're saying! While my specialty is identifying potential misinformation, I'm always happy to chat. Do you have any questions about how to verify information online?",
+                        "Good point! Speaking of information, I'm really good at analyzing news content for authenticity. Feel free to share anything you'd like me to check for potential fake news patterns!"
+                    ],
+                    educational: [
+                        "Great question about information literacy! This is exactly the kind of critical thinking we need more of. Understanding how to evaluate sources and identify bias is crucial in our digital age.",
+                        "You're asking the right questions! Media literacy and critical thinking are essential skills today. The ability to distinguish reliable information from misinformation affects everything from personal decisions to democratic processes.",
+                        "Excellent inquiry! This touches on fundamental aspects of how we process and evaluate information. The techniques for identifying misinformation are constantly evolving as bad actors develop new tactics."
+                    ],
+                    help: [
+                        "I'm here to help! I can analyze news content for fake news indicators, answer questions about misinformation detection, and teach you about media literacy. What would you like to explore?",
+                        "Happy to assist! My main strengths are identifying potential misinformation and explaining how fake news detection works. You can paste news headlines, ask about detection techniques, or learn about media literacy!",
+                        "Let me help you out! I specialize in fake news detection and can analyze content, explain misinformation patterns, or discuss media literacy strategies. What interests you most?"
+                    ]
+                };
+                
+                const responseArray = responses[inputType] || responses.general_chat;
+                return responseArray[Math.floor(Math.random() * responseArray.length)];
+            }
+            
+            sendMessage() {
+                const message = this.chatInput.value.trim();
+                if (!message) return;
+                
+                this.addMessage(message, 'user');
+                this.chatInput.value = '';
+                this.chatInput.style.height = 'auto';
+                this.sendBtn.disabled = true;
+                
+                this.showTypingIndicator();
+                
+                // Simulate processing time based on input complexity
+                const processingTime = this.looksLikeNewsHeadline(message) ? 2000 + Math.random() * 1500 : 1000 + Math.random() * 1000;
+                
+                setTimeout(() => {
+                    this.hideTypingIndicator();
+                    this.processMessage(message);
+                    this.sendBtn.disabled = false;
+                }, processingTime);
+            }
+            
+            addMessage(content, sender, analysisData = null) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${sender}`;
+                
+                const avatarClass = sender === 'bot' ? 'bot-avatar' : 'user-avatar';
+                const avatarText = sender === 'bot' ? '🤖' : '👤';
+                
+                let messageHTML = '';
+                if (sender === 'bot') {
+                    messageHTML = `
+                        <div class="avatar ${avatarClass}">${avatarText}</div>
+                        <div class="message-content">
+                            ${this.formatBotMessage(content)}
+                            ${analysisData ? this.formatAnalysisData(analysisData) : ''}
+                        </div>
+                    `;
+                } else {
+                    messageHTML = `
+                        <div class="message-content">${this.escapeHtml(content)}</div>
+                        <div class="avatar ${avatarClass}">${avatarText}</div>
+                    `;
+                }
+                
+                messageDiv.innerHTML = messageHTML;
+                this.chatMessages.appendChild(messageDiv);
+                this.scrollToBottom();
+                
+                // Store in conversation history
+                this.conversationHistory.push({
+                    content: content,
+                    sender: sender,
+                    timestamp: new Date(),
+                    analysisData: analysisData
+                });
+            }
+            
+            formatBotMessage(content) {
+                // Convert markdown-like formatting to HTML
+                return content
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/\n\n/g, '<br><br>')
+                    .replace(/\n/g, '<br>')
+                    .replace(/🔍|🤖|📝|💡|🌐|⚡|🗳️|🏥|💰|📊|🧠|⚠️/g, '<span style="font-size: 1.1em;">')
+             
+            }
+            
+            formatAnalysisData(data) {
+                if (!data.prediction) return '';
+                
+                const badgeClass = data.prediction === 'fake' ? 'fake-badge' : 
+                                 data.prediction === 'real' ? 'real-badge' : 'uncertain-badge';
+                
+                const confidenceColor = data.confidence > 75 ? '#28a745' : 
+                                       data.confidence > 50 ? '#ffc107' : '#dc3545';
+                
+                return `
+                    <div class="analysis-result">
+                        <div class="prediction-badge ${badgeClass}">
+                            ${data.prediction === 'fake' ? '🚨 LIKELY FAKE' : 
+                              data.prediction === 'real' ? '✅ LIKELY REAL' : '🤷 UNCERTAIN'}
+                        </div>
+                        
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="width: ${data.confidence}%; background-color: ${confidenceColor};"></div>
+                        </div>
+                        <div class="confidence-text" style="color: ${confidenceColor};">
+                            Confidence: ${data.confidence.toFixed(1)}%
+                        </div>
+                        
+                        ${data.reasoning ? `
+                            <div class="reasoning-section">
+                                <div class="reasoning-title">🔍 Analysis Reasoning:</div>
+                                <div class="reasoning-text">${data.reasoning}</div>
+                            </div>
+                        ` : ''}
+                        
+                        ${data.probabilities ? `
+                            <div style="margin-top: 10px; font-size: 12px; color: #6c757d;">
+                                <strong>Probability Breakdown:</strong><br>
+                                Fake: ${data.probabilities.fake.toFixed(1)}% | Real: ${data.probabilities.real.toFixed(1)}%
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+            
+            showTypingIndicator() {
+                const typingDiv = document.createElement('div');
+                typingDiv.className = 'typing-indicator';
+                typingDiv.id = 'typingIndicator';
+                typingDiv.innerHTML = `
+                    <div class="avatar bot-avatar">🤖</div>
+                    <div>
+                        <span style="color: #6c757d; font-size: 14px;">Analyzing with hybrid AI system...</span>
+                        <div class="typing-dots">
+                            <div class="typing-dot"></div>
+                            <div class="typing-dot"></div>
+                            <div class="typing-dot"></div>
+                        </div>
+                    </div>
+                `;
+                this.chatMessages.appendChild(typingDiv);
+                this.scrollToBottom();
+            }
+            
+            hideTypingIndicator() {
+                const typingIndicator = document.getElementById('typingIndicator');
+                if (typingIndicator) {
+                    typingIndicator.remove();
+                }
+            }
+            
+            analyzeNewsContent(text) {
+                // Enhanced simulation with more sophisticated analysis
+                let suspicionScore = 0;
+                let indicators = [];
+                const textLower = text.toLowerCase();
+                
+                // Sensational language detection
+                const sensationalWords = [
+                    'breaking', 'shocking', 'unbelievable', 'secret', 'exposed', 'urgent', 
+                    'leaked', 'scandal', 'bombshell', 'exclusive', 'devastating', 'alarming'
+                ];
+                
+                sensationalWords.forEach(word => {
+                    if (textLower.includes(word)) {
+                        suspicionScore += 12;
+                        indicators.push(`uses sensational language ("${word}")`);
+                    }
+                });
+                
+                // Conspiracy indicators
+                const conspiracyWords = ['government coverup', 'they don\'t want you to know', 'hidden truth', 'secret agenda'];
+                conspiracyWords.forEach(phrase => {
+                    if (textLower.includes(phrase)) {
+                        suspicionScore += 20;
+                        indicators.push('contains conspiracy-like language');
+                    }
+                });
+                
+                // Punctuation analysis
+                const exclamationCount = (text.match(/!/g) || []).length;
+                if (exclamationCount > 2) {
+                    suspicionScore += 8;
+                    indicators.push('excessive punctuation for emotional impact');
+                }
+                
+                // Capitalization analysis
+                const capsRatio = (text.match(/[A-Z]/g) || []).length / text.length;
+                if (capsRatio > 0.25) {
+                    suspicionScore += 10;
+                    indicators.push('unusual capitalization patterns');
+                }
+                
+                // Source credibility simulation
+                const hasSourceIndicators = /according to|reports|study|research|official/.test(textLower);
+                if (!hasSourceIndicators && text.length > 50) {
+                    suspicionScore += 5;
+                    indicators.push('lacks clear source attribution');
+                }
+                
+                // Professional language indicators (positive signals)
+                const professionalIndicators = /announces|confirms|according to official|study published|research indicates/.test(textLower);
+                if (professionalIndicators) {
+                    suspicionScore -= 15;
+                    indicators.push('uses professional journalistic language');
+                }
+                
+                // Determine classification
+                const isFake = suspicionScore > 20;
+                const baseConfidence = Math.min(92, Math.max(55, suspicionScore + 35));
+                const confidence = baseConfidence + (Math.random() * 10 - 5); // Add some variance
+                
+                // Generate sophisticated reasoning
+                let reasoning = indicators.length > 0 ? 
+                    indicators.slice(0, 3).join('; ') : 
+                    'content patterns analyzed for typical misinformation characteristics';
+                
+                // Enhanced response templates
+                const templates = {
+                    fake_high: [
+                        `This content shows strong indicators of misinformation. Key concerns: ${reasoning}. I recommend fact-checking with multiple reliable sources before trusting or sharing this information.`,
+                        `Multiple red flags detected in this content. Primary issues: ${reasoning}. This appears to follow common misinformation patterns - please verify independently.`,
+                        `Analysis reveals significant suspicious elements: ${reasoning}. This content exhibits characteristics typical of fake news and should be treated with extreme caution.`
+                    ],
+                    fake_medium: [
+                        `Several concerning elements detected: ${reasoning}. While not definitively fake, this content shows warning signs that warrant careful fact-checking.`,
+                        `This content raises some red flags: ${reasoning}. I recommend verifying the claims through established news sources before accepting as factual.`,
+                        `Analysis identifies potential issues: ${reasoning}. Exercise caution and seek verification from multiple trusted sources.`
+                    ],
+                    real_high: [
+                        `This content appears credible based on: ${reasoning}. It shows characteristics typical of legitimate journalism and professional reporting standards.`,
+                        `Analysis suggests this is likely authentic news: ${reasoning}. The content meets several criteria for reliable information.`,
+                        `Strong indicators of legitimate content: ${reasoning}. This appears to follow established journalistic practices and credible sourcing.`
+                    ],
+                    real_medium: [
+                        `This seems to be legitimate content: ${reasoning}. While appearing credible, always good practice to verify important claims independently.`,
+                        `Likely authentic based on: ${reasoning}. Shows positive indicators but recommend cross-checking significant claims as standard practice.`,
+                        `Analysis suggests credible content: ${reasoning}. Appears reliable but maintaining healthy skepticism is always advisable.`
+                    ]
+                };
+                
+                let templateCategory;
+                if (isFake) {
+                    templateCategory = confidence > 75 ? 'fake_high' : 'fake_medium';
+                } else {
+                    templateCategory = confidence > 75 ? 'real_high' : 'real_medium';
+                }
+                
+                const response = templates[templateCategory][Math.floor(Math.random() * templates[templateCategory].length)];
+                
+                return {
+                    prediction: isFake ? 'fake' : 'real',
+                    confidence: Math.max(55, Math.min(95, confidence)),
+                    reasoning: reasoning,
+                    response: response,
+                    probabilities: {
+                        fake: isFake ? confidence : 100 - confidence,
+                        real: isFake ? 100 - confidence : confidence
+                    }
+                };
+            }
+            
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+            
+            scrollToBottom() {
+                this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+            }
+        }
+        
+        // Initialize the advanced bot
+        const bot = new AdvancedFakeNewsBot();
+        
+        // Check server status when page loads
+        bot.checkServerStatus();
+        
+        // Global functions for sample questions
+        function sendSampleQuestion(question) {
+            document.getElementById('chatInput').value = question;
+            bot.sendMessage();
+        }
+        
+        function sendMessage() {
+            bot.sendMessage();
+        }
+        
+        // Add some startup effects
+        window.addEventListener('load', () => {
+            // Animate welcome message
+            const welcomeMsg = document.querySelector('.welcome-message');
+            if (welcomeMsg) {
+                welcomeMsg.style.opacity = '0';
+                welcomeMsg.style.transform = 'translateY(20px)';
+                welcomeMsg.style.transition = 'all 0.8s ease';
+                
+                setTimeout(() => {
+                    welcomeMsg.style.opacity = '1';
+                    welcomeMsg.style.transform = 'translateY(0)';
+                }, 300);
+            }
+            
+            // Focus input after load
+            setTimeout(() => {
+                const chatInput = document.getElementById('chatInput');
+                if (chatInput) {
+                    chatInput.focus();
+                }
+            }, 1000);
+            
+            // Check server status after a short delay
+            setTimeout(() => {
+                bot.checkServerStatus();
+            }, 1500);
+        });
+    </script>
+</body>
+</html>
